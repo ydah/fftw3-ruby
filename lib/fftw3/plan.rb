@@ -49,6 +49,22 @@ module FFTW3
       ffi_module.send(:"#{prefix}execute_split_dft_c2r", @ptr, ri.pointer, ii.pointer, output.pointer)
     end
 
+    def to_s
+      description_ptr = ffi_module.send(:"#{prefix}sprint_plan", @ptr)
+      return "" if description_ptr.null?
+
+      description = description_ptr.read_string
+      ffi_module.send(:"#{prefix}free", description_ptr)
+      description
+    end
+
+    alias description to_s
+
+    def print(io = $stdout)
+      io.write(to_s)
+      io
+    end
+
     def flops
       add = ::FFI::MemoryPointer.new(:double)
       mul = ::FFI::MemoryPointer.new(:double)
@@ -293,7 +309,7 @@ module FFTW3
                        howmany_dims.length, howmany_ptr,
                        ri.pointer, ii.pointer, ro.pointer, io.pointer,
                        resolve_flags(flags))
-        new(ptr, precision: precision)
+        new(ptr, precision: precision, input_buffer: [ri, ii], output_buffer: [ro, io])
       end
 
       def guru_dft_r2c(dims, howmany_dims, input, output, flags: [:estimate], precision: :double)
@@ -317,7 +333,7 @@ module FFTW3
                        howmany_dims.length, howmany_ptr,
                        input.pointer, ro.pointer, io.pointer,
                        resolve_flags(flags))
-        new(ptr, precision: precision)
+        new(ptr, precision: precision, input_buffer: input, output_buffer: [ro, io])
       end
 
       def guru_dft_c2r(dims, howmany_dims, input, output, flags: [:estimate], precision: :double)
@@ -341,7 +357,7 @@ module FFTW3
                        howmany_dims.length, howmany_ptr,
                        ri.pointer, ii.pointer, output.pointer,
                        resolve_flags(flags))
-        new(ptr, precision: precision)
+        new(ptr, precision: precision, input_buffer: [ri, ii], output_buffer: output)
       end
 
       def guru_r2r(dims, howmany_dims, input, output, kinds:, flags: [:estimate], precision: :double)
@@ -380,7 +396,7 @@ module FFTW3
                        howmany_dims.length, howmany_ptr,
                        ri.pointer, ii.pointer, ro.pointer, io.pointer,
                        resolve_flags(flags))
-        new(ptr, precision: precision)
+        new(ptr, precision: precision, input_buffer: [ri, ii], output_buffer: [ro, io])
       end
 
       def guru64_dft_r2c(dims, howmany_dims, input, output, flags: [:estimate], precision: :double)
@@ -404,7 +420,7 @@ module FFTW3
                        howmany_dims.length, howmany_ptr,
                        input.pointer, ro.pointer, io.pointer,
                        resolve_flags(flags))
-        new(ptr, precision: precision)
+        new(ptr, precision: precision, input_buffer: input, output_buffer: [ro, io])
       end
 
       def guru64_dft_c2r(dims, howmany_dims, input, output, flags: [:estimate], precision: :double)
@@ -428,7 +444,7 @@ module FFTW3
                        howmany_dims.length, howmany_ptr,
                        ri.pointer, ii.pointer, output.pointer,
                        resolve_flags(flags))
-        new(ptr, precision: precision)
+        new(ptr, precision: precision, input_buffer: [ri, ii], output_buffer: output)
       end
 
       def guru64_r2r(dims, howmany_dims, input, output, kinds:, flags: [:estimate], precision: :double)

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "stringio"
 require "tempfile"
 
 RSpec.describe FFTW3::Wisdom do
@@ -51,6 +52,34 @@ RSpec.describe FFTW3::Wisdom do
         result = FFTW3::Wisdom.import_from_file(f.path, precision: precision)
         expect(result).to be true
       end
+    end
+  end
+
+  describe ".export_to_io / .import_from_io" do
+    it "exports and imports wisdom via IO callbacks" do
+      n = 16
+      input = FFTW3::AlignedMemory.new(n, type: :complex, precision: precision)
+      output = FFTW3::AlignedMemory.new(n, type: :complex, precision: precision)
+      data = n.times.map { Complex(rand, 0.0) }
+      input.write(data)
+
+      plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward, flags: [:estimate])
+      plan.execute
+      plan.destroy!
+
+      io = StringIO.new
+      FFTW3::Wisdom.export_to_io(io, precision: precision)
+      expect(io.string).not_to be_empty
+
+      FFTW3::Wisdom.forget!(precision: precision)
+      imported = FFTW3::Wisdom.import_from_io(StringIO.new(io.string), precision: precision)
+      expect(imported).to be true
+    end
+  end
+
+  describe ".import_system" do
+    it "returns a boolean result" do
+      expect([true, false]).to include(FFTW3::Wisdom.import_system(precision: precision))
     end
   end
 

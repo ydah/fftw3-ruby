@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "stringio"
+
 RSpec.describe FFTW3::Plan do
   let(:n) { 8 }
   let(:precision) { :double }
@@ -62,6 +64,36 @@ RSpec.describe FFTW3::Plan do
       plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward)
       plan.destroy!
       expect { plan.destroy! }.not_to raise_error
+    end
+  end
+
+  describe "#to_s" do
+    it "returns a textual representation of the plan" do
+      input = FFTW3::AlignedMemory.new(n, type: :complex, precision: precision)
+      output = FFTW3::AlignedMemory.new(n, type: :complex, precision: precision)
+      input.write(n.times.map { Complex(rand, 0.0) })
+
+      plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward)
+
+      expect(plan.to_s).to be_a(String)
+      expect(plan.to_s).not_to be_empty
+      plan.destroy!
+    end
+  end
+
+  describe "#print" do
+    it "writes the plan description to an IO object" do
+      input = FFTW3::AlignedMemory.new(n, type: :complex, precision: precision)
+      output = FFTW3::AlignedMemory.new(n, type: :complex, precision: precision)
+      input.write(n.times.map { Complex(rand, 0.0) })
+
+      plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward)
+      io = StringIO.new
+
+      plan.print(io)
+
+      expect(io.string).not_to be_empty
+      plan.destroy!
     end
   end
 

@@ -42,5 +42,17 @@ module FFTW3
       precisions << :quad if quad_available?
       precisions
     end
+
+    def version(precision: :double)
+      FFTW3::FFI.string_constant(precision, :version)
+    end
+
+    def compiler(precision: :double)
+      FFTW3::FFI.string_constant(precision, :cc)
+    end
+
+    def codelet_optimizations(precision: :double)
+      FFTW3::FFI.string_constant(precision, :codelet_optim)
+    end
   end
 end

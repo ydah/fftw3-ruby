@@ -13,6 +13,9 @@ module FFTW3
             extend ::FFI::Library
             ffi_lib lib_names
 
+            callback :"#{prefix}write_char_func", [:char, :pointer], :void
+            callback :"#{prefix}read_char_func", [:pointer], :int
+
             # --- Plan Execution / Destruction ---
             attach_function :"#{prefix}execute", [:pointer], :void
             attach_function :"#{prefix}destroy_plan", [:pointer], :void
@@ -128,9 +131,14 @@ module FFTW3
 
             # --- Wisdom ---
             attach_function :"#{prefix}export_wisdom_to_filename", [:string], :int
+            attach_function :"#{prefix}export_wisdom_to_file", [:pointer], :void
             attach_function :"#{prefix}export_wisdom_to_string", [], :pointer
+            attach_function :"#{prefix}export_wisdom", [:"#{prefix}write_char_func", :pointer], :void
+            attach_function :"#{prefix}import_system_wisdom", [], :int
             attach_function :"#{prefix}import_wisdom_from_filename", [:string], :int
+            attach_function :"#{prefix}import_wisdom_from_file", [:pointer], :int
             attach_function :"#{prefix}import_wisdom_from_string", [:string], :int
+            attach_function :"#{prefix}import_wisdom", [:"#{prefix}read_char_func", :pointer], :int
             attach_function :"#{prefix}forget_wisdom", [], :void
 
             # --- Utility ---
@@ -140,6 +148,9 @@ module FFTW3
             attach_function :"#{prefix}estimate_cost", [:pointer], :double
             attach_function :"#{prefix}cost", [:pointer], :double
             attach_function :"#{prefix}alignment_of", [:pointer], :int
+            attach_function :"#{prefix}fprint_plan", [:pointer, :pointer], :void
+            attach_function :"#{prefix}print_plan", [:pointer], :void
+            attach_function :"#{prefix}sprint_plan", [:pointer], :pointer
           end
 
           mod.instance_variable_set(:@available, true)

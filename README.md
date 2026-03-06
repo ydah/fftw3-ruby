@@ -1,6 +1,6 @@
 # FFTW3-Ruby
 
-Complete Ruby FFI bindings for [FFTW3](http://www.fftw.org/) (Fastest Fourier Transform in the West).
+Comprehensive Ruby FFI bindings for [FFTW3](http://www.fftw.org/) (Fastest Fourier Transform in the West).
 
 Supports double/float/long\_double/quad precision, Basic/Advanced/Guru/Guru64 interfaces, Wisdom persistence, and multithreading.
 
@@ -100,6 +100,17 @@ FFTW3::Wisdom.export_to_file('wisdom.fftw')
 FFTW3::Wisdom.import_from_file('wisdom.fftw')
 ```
 
+```ruby
+require "stringio"
+
+io = StringIO.new
+FFTW3::Wisdom.export_to_io(io)
+FFTW3::Wisdom.import_from_io(StringIO.new(io.string))
+
+# Best-effort import from system wisdom store
+FFTW3::Wisdom.import_system
+```
+
 ### Float Precision
 
 ```ruby
@@ -115,6 +126,20 @@ plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward, precision: :flo
 FFTW3.available_precisions  # => [:double, :float, :long_double]
 FFTW3.double_available?     # => true
 FFTW3.float_available?      # => true
+```
+
+### Inspecting Plans And Runtime Metadata
+
+```ruby
+plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward)
+
+puts plan.to_s
+puts FFTW3.version
+puts FFTW3.compiler
+
+FFTW3::Threads.init
+FFTW3::Threads.plan_with_nthreads(4)
+FFTW3::Threads.planner_nthreads # => 4 on supported builds
 ```
 
 ## API Reference
@@ -146,6 +171,7 @@ Instance methods:
 ### Constants
 
 **Planner flags:** `FFTW3::ESTIMATE`, `FFTW3::MEASURE`, `FFTW3::PATIENT`, `FFTW3::EXHAUSTIVE`, `FFTW3::PRESERVE_INPUT`, `FFTW3::DESTROY_INPUT`, `FFTW3::WISDOM_ONLY`
+Additional planner flags from `fftw3.h` are also exposed, such as `FFTW3::ESTIMATE_PATIENT`, `FFTW3::ALLOW_PRUNING`, and `FFTW3::NO_SIMD`.
 
 **Direction:** `FFTW3::FORWARD` (-1), `FFTW3::BACKWARD` (+1), or `:forward` / `:backward` symbols
 

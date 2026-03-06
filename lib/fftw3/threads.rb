@@ -18,7 +18,27 @@ module FFTW3
         attach_function :"#{pfx}init_threads", [], :int
         attach_function :"#{pfx}plan_with_nthreads", [:int], :void
         attach_function :"#{pfx}cleanup_threads", [], :void
-        attach_function :"#{pfx}make_planner_thread_safe", [], :void
+        begin
+          attach_function :"#{pfx}planner_nthreads", [], :int
+          @planner_nthreads_supported = true
+        rescue ::FFI::NotFoundError
+          @planner_nthreads_supported = false
+        end
+
+        begin
+          attach_function :"#{pfx}make_planner_thread_safe", [], :void
+          @make_planner_thread_safe_supported = true
+        rescue ::FFI::NotFoundError
+          @make_planner_thread_safe_supported = false
+        end
+
+        def self.planner_nthreads_supported?
+          @planner_nthreads_supported
+        end
+
+        def self.make_planner_thread_safe_supported?
+          @make_planner_thread_safe_supported
+        end
       end
 
       @thread_modules[precision] = thread_mod
@@ -43,8 +63,18 @@ module FFTW3
       @initialized[precision] = false
     end
 
+    def self.planner_nthreads(precision: :double)
+      init(precision: precision) unless @initialized[precision]
+      return nil unless @thread_modules[precision].planner_nthreads_supported?
+
+      pfx = FFTW3::FFI.prefix_for(precision)
+      @thread_modules[precision].send(:"#{pfx}planner_nthreads")
+    end
+
     def self.make_planner_thread_safe(precision: :double)
       init(precision: precision) unless @initialized[precision]
+      return nil unless @thread_modules[precision].make_planner_thread_safe_supported?
+
       pfx = FFTW3::FFI.prefix_for(precision)
       @thread_modules[precision].send(:"#{pfx}make_planner_thread_safe")
     end

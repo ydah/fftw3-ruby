@@ -32,6 +32,31 @@ module FFTW3
         key = :"threads_#{precision}"
         find(key)
       end
+
+      def self.open(precision)
+        @dynamic_libraries ||= {}
+        return @dynamic_libraries[precision] if @dynamic_libraries.key?(precision)
+
+        loaded_path = begin
+          fftw_module = FFTW3::FFI.module_for(precision)
+          fftw_module.ffi_libraries.first&.name if fftw_module.respond_to?(:ffi_libraries)
+        rescue FFTW3::Error::InvalidArgument
+          nil
+        end
+
+        library_names = [loaded_path, *Array(find(precision))].compact.uniq
+        library = library_names.filter_map do |name|
+          begin
+            ::FFI::DynamicLibrary.open(name, ::FFI::DynamicLibrary::RTLD_LAZY)
+          rescue LoadError, RuntimeError
+            nil
+          end
+        end.first
+
+        return @dynamic_libraries[precision] = library if library
+
+        raise FFTW3::Error::LibraryNotFound, "Unable to load FFTW library for #{precision}"
+      end
     end
 
     PRECISION_CONFIG = {
@@ -53,6 +78,13 @@ module FFTW3
 
     def self.prefix_for(precision)
       PRECISION_CONFIG.fetch(precision)[:prefix]
+    end
+
+    def self.string_constant(precision, name)
+      symbol = "#{prefix_for(precision)}#{name}"
+      LibraryLoader.open(precision).find_variable(symbol).read_string
+    rescue FFTW3::Error::LibraryNotFound, LoadError, RuntimeError
+      nil
     end
   end
 end
