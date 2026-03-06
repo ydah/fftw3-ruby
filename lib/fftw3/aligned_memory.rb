@@ -33,9 +33,9 @@ module FFTW3
 
       raise FFTW3::Error::PlanError, "fftw_malloc returned NULL" if @pointer.null?
 
-      @freed = false
+      @freed_flag = [false]
       @free_func = ffi.method(:"#{pfx}free")
-      ObjectSpace.define_finalizer(self, self.class.release(@pointer, @free_func))
+      ObjectSpace.define_finalizer(self, self.class.release(@pointer, @free_func, @freed_flag))
     end
 
     def write(data)
@@ -53,10 +53,10 @@ module FFTW3
     end
 
     def free!
-      return if @freed
+      return if @freed_flag[0]
 
       @free_func.call(@pointer)
-      @freed = true
+      @freed_flag[0] = true
     end
 
     private
@@ -93,8 +93,13 @@ module FFTW3
       flat.each_slice(2).map { |re, im| Complex(re, im) }
     end
 
-    def self.release(ptr, free_func)
-      proc { free_func.call(ptr) unless ptr.null? }
+    def self.release(ptr, free_func, freed_flag)
+      proc {
+        unless freed_flag[0] || ptr.null?
+          free_func.call(ptr)
+          freed_flag[0] = true
+        end
+      }
     end
   end
 end

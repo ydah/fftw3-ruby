@@ -11,10 +11,10 @@ module FFTW3
       @precision = precision
       @input_buffer = input_buffer
       @output_buffer = output_buffer
-      @destroyed = false
+      @destroyed_flag = [false]
 
       destructor = ffi_module.method(:"#{prefix}destroy_plan")
-      ObjectSpace.define_finalizer(self, self.class.release(ptr, destructor))
+      ObjectSpace.define_finalizer(self, self.class.release(ptr, destructor, @destroyed_flag))
     end
 
     def execute
@@ -66,10 +66,10 @@ module FFTW3
     end
 
     def destroy!
-      return if @destroyed
+      return if @destroyed_flag[0]
 
       ffi_module.send(:"#{prefix}destroy_plan", @ptr)
-      @destroyed = true
+      @destroyed_flag[0] = true
     end
 
     class << self
@@ -485,8 +485,13 @@ module FFTW3
       FFTW3::FFI.prefix_for(@precision)
     end
 
-    def self.release(ptr, destructor)
-      proc { destructor.call(ptr) unless ptr.null? }
+    def self.release(ptr, destructor, destroyed_flag)
+      proc {
+        unless destroyed_flag[0] || ptr.null?
+          destructor.call(ptr)
+          destroyed_flag[0] = true
+        end
+      }
     end
   end
 end
