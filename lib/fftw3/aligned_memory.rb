@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "bigdecimal"
+
 module FFTW3
   class AlignedMemory
     attr_reader :pointer, :size, :precision, :type
@@ -62,35 +64,72 @@ module FFTW3
     private
 
     def write_real(data)
-      case @precision
-      when :double then @pointer.put_array_of_double(0, data)
-      when :float  then @pointer.put_array_of_float(0, data)
-      end
+      write_numeric_values(data)
     end
 
     def read_real
-      case @precision
-      when :double then @pointer.get_array_of_double(0, @count)
-      when :float  then @pointer.get_array_of_float(0, @count)
-      end
+      read_numeric_values(@count)
     end
 
     def write_complex(data)
       flat = data.flat_map { |c|
         c.is_a?(Complex) ? [c.real, c.imaginary] : c
       }
-      case @precision
-      when :double then @pointer.put_array_of_double(0, flat)
-      when :float  then @pointer.put_array_of_float(0, flat)
-      end
+      write_numeric_values(flat)
     end
 
     def read_complex
-      flat = case @precision
-             when :double then @pointer.get_array_of_double(0, @count * 2)
-             when :float  then @pointer.get_array_of_float(0, @count * 2)
-             end
+      flat = read_numeric_values(@count * 2)
       flat.each_slice(2).map { |re, im| Complex(re, im) }
+    end
+
+    def write_numeric_values(data)
+      case @precision
+      when :double
+        @pointer.put_array_of_double(0, data)
+      when :float
+        @pointer.put_array_of_float(0, data)
+      when :long_double
+        write_generic_values(data, type: :long_double)
+      else
+        raise_unsupported_precision!(:write)
+      end
+    end
+
+    def read_numeric_values(count)
+      case @precision
+      when :double
+        @pointer.get_array_of_double(0, count)
+      when :float
+        @pointer.get_array_of_float(0, count)
+      when :long_double
+        read_generic_values(count, type: :long_double)
+      else
+        raise_unsupported_precision!(:read)
+      end
+    end
+
+    def write_generic_values(data, type:)
+      value_size = ::FFI.type_size(type)
+      data.each_with_index do |value, index|
+        @pointer.put(type, index * value_size, value)
+      end
+    rescue TypeError
+      raise_unsupported_precision!(:write)
+    end
+
+    def read_generic_values(count, type:)
+      value_size = ::FFI.type_size(type)
+      Array.new(count) do |index|
+        @pointer.get(type, index * value_size)
+      end
+    rescue LoadError, TypeError
+      raise_unsupported_precision!(:read)
+    end
+
+    def raise_unsupported_precision!(action)
+      raise FFTW3::Error::InvalidArgument,
+            "FFI does not support #{action}ing #{@precision} buffers on this platform"
     end
 
     def self.release(ptr, free_func, freed_flag)

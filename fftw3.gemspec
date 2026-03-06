@@ -8,8 +8,8 @@ Gem::Specification.new do |spec|
   spec.authors = ["Yudai Takada"]
   spec.email = ["t.yudai92@gmail.com"]
 
-  spec.summary = "Complete Ruby FFI bindings for FFTW3"
-  spec.description = "Full-featured Ruby bindings for libfftw3 via FFI. " \
+  spec.summary = "Comprehensive Ruby FFI bindings for FFTW3"
+  spec.description = "Comprehensive Ruby bindings for libfftw3 via FFI. " \
                      "Supports double/float/long_double/quad precision, " \
                      "Basic/Advanced/Guru/Guru64 interfaces, Wisdom, and threading."
   spec.homepage = "https://github.com/ydah/fftw3"
@@ -31,5 +31,6 @@ Gem::Specification.new do |spec|
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
+  spec.add_dependency "bigdecimal"
   spec.add_dependency "ffi", "~> 1.15"
 end
