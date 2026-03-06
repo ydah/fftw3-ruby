@@ -1,39 +1,165 @@
-# Fftw3
+# FFTW3-Ruby
 
-TODO: Delete this and the text below, and describe your gem
+Complete Ruby FFI bindings for [FFTW3](http://www.fftw.org/) (Fastest Fourier Transform in the West).
 
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/fftw3`. To experiment with that code, run `bin/console` for an interactive prompt.
+Supports double/float/long\_double/quad precision, Basic/Advanced/Guru/Guru64 interfaces, Wisdom persistence, and multithreading.
+
+## Requirements
+
+- Ruby 3.1+
+- libfftw3 (FFTW 3.3.x)
+
+### Installing FFTW3
+
+**Ubuntu/Debian:**
+
+```bash
+sudo apt-get install libfftw3-dev
+```
+
+**macOS (Homebrew):**
+
+```bash
+brew install fftw
+```
 
 ## Installation
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
+Add this line to your application's Gemfile:
 
-Install the gem and add to the application's Gemfile by executing:
-
-```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+gem 'fftw3-ruby'
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
+And then execute:
 
 ```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+bundle install
 ```
 
 ## Usage
 
-TODO: Write usage instructions here
+### Basic 1D Complex DFT
+
+```ruby
+require 'fftw3'
+
+n = 8
+input  = FFTW3::AlignedMemory.new(n, type: :complex, precision: :double)
+output = FFTW3::AlignedMemory.new(n, type: :complex, precision: :double)
+
+data = (0...n).map { |i| Complex(Math.sin(2 * Math::PI * i / n), 0.0) }
+input.write(data)
+
+plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward, flags: [:estimate])
+plan.execute
+
+result = output.read
+puts result.map { |c| "(%.4f, %.4f)" % [c.real, c.imaginary] }
+
+plan.destroy!
+input.free!
+output.free!
+```
+
+### Real-to-Complex (R2C)
+
+```ruby
+n = 16
+input  = FFTW3::AlignedMemory.new(n, type: :real)
+output = FFTW3::AlignedMemory.new(n / 2 + 1, type: :complex)
+
+input.write(n.times.map { |i| Math.sin(2 * Math::PI * i / n) })
+
+plan = FFTW3::Plan.dft_r2c_1d(n, input, output)
+plan.execute
+
+result = output.read
+```
+
+### Multithreading
+
+```ruby
+FFTW3::Threads.init
+FFTW3::Threads.plan_with_nthreads(4)
+
+# Plans created after this use 4 threads
+plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward, flags: [:measure])
+plan.execute
+
+FFTW3::Threads.cleanup
+```
+
+### Wisdom
+
+```ruby
+# Save optimized plan wisdom
+FFTW3::Wisdom.export_to_file('wisdom.fftw')
+
+# Load in another session
+FFTW3::Wisdom.import_from_file('wisdom.fftw')
+```
+
+### Float Precision
+
+```ruby
+input  = FFTW3::AlignedMemory.new(n, type: :complex, precision: :float)
+output = FFTW3::AlignedMemory.new(n, type: :complex, precision: :float)
+
+plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward, precision: :float)
+```
+
+### Checking Available Precisions
+
+```ruby
+FFTW3.available_precisions  # => [:double, :float, :long_double]
+FFTW3.double_available?     # => true
+FFTW3.float_available?      # => true
+```
+
+## API Reference
+
+### FFTW3::Plan
+
+Factory methods for creating plans:
+
+| Method | Description |
+|--------|-------------|
+| `Plan.dft_1d` / `dft_2d` / `dft_3d` / `dft` | Complex DFT |
+| `Plan.dft_r2c_1d` / `dft_r2c_2d` / `dft_r2c_3d` / `dft_r2c` | Real-to-Complex |
+| `Plan.dft_c2r_1d` / `dft_c2r_2d` / `dft_c2r_3d` / `dft_c2r` | Complex-to-Real |
+| `Plan.r2r_1d` / `r2r_2d` / `r2r_3d` / `r2r` | Real-to-Real |
+| `Plan.many_dft` / `many_dft_r2c` / `many_dft_c2r` / `many_r2r` | Advanced (batched) |
+| `Plan.guru_dft` / `guru_split_dft` / ... | Guru interface |
+| `Plan.guru64_dft` / `guru64_split_dft` / ... | Guru64 interface |
+
+Instance methods:
+
+| Method | Description |
+|--------|-------------|
+| `#execute` | Execute the plan |
+| `#execute_dft(in, out)` | New-array execute |
+| `#flops` | Returns `{add:, mul:, fma:}` |
+| `#cost` / `#estimate_cost` | Plan cost |
+| `#destroy!` | Manually destroy the plan |
+
+### Constants
+
+**Planner flags:** `FFTW3::ESTIMATE`, `FFTW3::MEASURE`, `FFTW3::PATIENT`, `FFTW3::EXHAUSTIVE`, `FFTW3::PRESERVE_INPUT`, `FFTW3::DESTROY_INPUT`, `FFTW3::WISDOM_ONLY`
+
+**Direction:** `FFTW3::FORWARD` (-1), `FFTW3::BACKWARD` (+1), or `:forward` / `:backward` symbols
+
+**R2R kinds:** `FFTW3::R2HC`, `FFTW3::HC2R`, `FFTW3::DHT`, `FFTW3::REDFT00`..`FFTW3::REDFT11`, `FFTW3::RODFT00`..`FFTW3::RODFT11`
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
-
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
-
-## Contributing
-
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/fftw3.
+```bash
+bundle install
+bundle exec rake spec
+```
 
 ## License
 
 The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+
+Note: FFTW3 itself is licensed under GPLv2+. Using this gem requires an installed FFTW3 library.
