@@ -90,6 +90,20 @@ plan.execute
 FFTW3::Threads.cleanup
 ```
 
+```ruby
+marker = FFI::MemoryPointer.new(:int)
+marker.write_int(7)
+
+FFTW3::Threads.set_callback(data: marker) do |work, jobdata, elsize, njobs, data_ptr|
+  njobs.times do |index|
+    work.call(jobdata + (elsize * index))
+  end
+end
+
+# Set this before creating plans. Reset with:
+FFTW3::Threads.set_callback(nil)
+```
+
 ### Wisdom
 
 ```ruby
@@ -167,6 +181,17 @@ Instance methods:
 | `#flops` | Returns `{add:, mul:, fma:}` |
 | `#cost` / `#estimate_cost` | Plan cost |
 | `#destroy!` | Manually destroy the plan |
+
+### FFTW3::Threads
+
+| Method | Description |
+|--------|-------------|
+| `Threads.init` / `cleanup` | Initialize and release FFTW thread state |
+| `Threads.plan_with_nthreads(n)` | Set planner/execution thread count |
+| `Threads.planner_nthreads` | Read current planner thread count when supported |
+| `Threads.make_planner_thread_safe` | Enable FFTW's optional planner lock when supported |
+| `Threads.set_callback { |work, jobdata, elsize, njobs, data| ... }` | Replace FFTW's threading backend at runtime |
+| `Threads.set_callback_supported?` | Check whether the linked FFTW exposes `threads_set_callback` |
 
 ### Constants
 
