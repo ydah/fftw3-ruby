@@ -1,26 +1,17 @@
-<div align="center">
-
-# FFTW3-Ruby
+<h1 align="center">
+  <a href="https://ydah.github.io/fftw3-ruby/"><img src="docs/gem.svg" width="80" alt=""></a><br>
+  fftw3-ruby
+</h1>
 
 <p align="center">
   <a href="https://rubygems.org/gems/fftw3-ruby"><img src="https://img.shields.io/gem/v/fftw3-ruby?style=flat-square&amp;label=gem&amp;color=319e8c&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
-  <a href="https://rubygems.org/gems/fftw3-ruby"><img src="https://img.shields.io/gem/dt/fftw3-ruby?style=flat-square&amp;label=downloads&amp;color=4d69af" alt="Total RubyGems downloads"></a>
   <a href="https://rubygems.org/gems/fftw3-ruby"><img src="https://img.shields.io/badge/Ruby-3.1%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby &gt;= 3.1.0"></a>
   <a href="https://github.com/ydah/fftw3-ruby/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/fftw3-ruby/main.yml?style=flat-square&amp;branch=main&amp;label=CI" alt="CI status"></a>
-  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-356aa0?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ydah/fftw3-ruby/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/fftw3-ruby/codeql.yml?style=flat-square&amp;branch=main&amp;label=CodeQL" alt="CodeQL status"></a>
-  <a href="https://github.com/ydah/fftw3-ruby/actions/workflows/zizmor.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/fftw3-ruby/zizmor.yml?style=flat-square&amp;branch=main&amp;label=zizmor" alt="zizmor status"></a>
-  <a href="https://github.com/ydah/fftw3-ruby/issues"><img src="https://img.shields.io/github/issues/ydah/fftw3-ruby?style=flat-square&amp;label=issues" alt="Open issues"></a>
+  <a href="https://ydah.github.io/fftw3-ruby/">Website</a> · <a href="https://ydah.github.io/fftw3-ruby/reference/">Reference Guide</a> · <a href="#installation">Installation</a> · <a href="#quick-start">Quick Start</a>
 </p>
-
-<p align="center">
-  <a href="#requirements">Requirements</a> · <a href="#installation">Installation</a> · <a href="#quick-start">Quick Start</a> · <a href="#development">Development</a> · <a href="#license">License</a>
-</p>
-
-</div>
 
 Ruby FFI bindings for [FFTW3](http://www.fftw.org/) (Fastest Fourier Transform in the West).
 
