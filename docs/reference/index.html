@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | fftw3-ruby</title>
+  <meta name="description" content="Ruby FFI bindings for FFTW3 (Fastest Fourier Transform in the West).">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">fftw3-ruby</a>
+    <a href="https://github.com/ydah/fftw3-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#requirements">Requirements</a>
+<a href="#precision-support">Precision Support</a>
+<a href="#core-types">Core Types</a>
+<a href="#quick-start">Quick Start</a>
+<a href="#threading">Threading</a>
+<a href="#wisdom">Wisdom</a>
+<a href="#runtime-metadata-and-utilities">Runtime Metadata and Utilities</a>
+<a href="#api-reference">API Reference</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/fftw3-ruby#readme">fftw3-ruby README on main</a>. Check the <a href="https://rubygems.org/gems/fftw3-ruby">published version</a> for release availability.</p>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Ruby 3.1+</li>
+<li>FFTW 3.3.x shared libraries installed on the system</li>
+</ul>
+<h3>Installing FFTW3</h3>
+<p>Ubuntu / Debian:</p>
+<pre><code class="language-bash">sudo apt-get install libfftw3-dev
+</code></pre>
+<p>macOS (Homebrew):</p>
+<pre><code class="language-bash">brew install fftw
+</code></pre>
+<h2 id="precision-support">Precision Support</h2>
+<p>Runtime precision support depends on which FFTW libraries are installed.</p>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+FFTW3.available_precisions
+FFTW3.double_available?
+FFTW3.float_available?
+FFTW3.long_double_available?
+FFTW3.quad_available?
+</code></pre>
+<p>Notes:</p>
+<ul>
+<li>Plan creation is available for any precision whose FFTW library can be loaded.</li>
+<li><code>FFTW3::AlignedMemory#read</code> and <code>#write</code> currently support <code>:double</code>, <code>:float</code>, and <code>:long_double</code>.</li>
+<li><code>:quad</code> library availability can be detected with <code>FFTW3.quad_available?</code>, but high-level buffer read/write helpers are not currently provided for quad buffers.</li>
+</ul>
+<h2 id="core-types">Core Types</h2>
+<h3><code>FFTW3::AlignedMemory</code></h3>
+<p>Aligned buffers allocated with FFTW's allocator.</p>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+input = FFTW3::AlignedMemory.new(8, type: :complex, precision: :double)
+input.write(Array.new(8) { |i| Complex(i, -i) })
+
+input.pointer
+input.read
+input.free!
+</code></pre>
+<p>Options:</p>
+<ul>
+<li><code>type:</code> accepts <code>:complex</code> or <code>:real</code></li>
+<li><code>precision:</code> accepts <code>:double</code>, <code>:float</code>, <code>:long_double</code>, or <code>:quad</code></li>
+</ul>
+<h3><code>FFTW3::Plan</code></h3>
+<p>Factory methods return <code>FFTW3::Plan</code> instances. A plan can be executed in-place with the buffers it was created with, or with compatible alternate buffers via the new-array execute helpers.</p>
+<h3><code>FFTW3::Threads</code></h3>
+<p>Wrapper around FFTW thread initialization, planner thread count, optional planner locking, and the runtime thread callback hook.</p>
+<h3><code>FFTW3::Wisdom</code></h3>
+<p>Import and export FFTW wisdom through strings, files, and IO callbacks.</p>
+<h3><code>FFTW3::Utils</code></h3>
+<p>Small wrappers for FFTW global utility functions such as <code>cleanup</code>, <code>set_timelimit</code>, and <code>alignment_of</code>.</p>
+<h2 id="quick-start">Quick Start</h2>
+<h3>Basic 1D Complex DFT</h3>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+n = 8
+input = FFTW3::AlignedMemory.new(n, type: :complex, precision: :double)
+output = FFTW3::AlignedMemory.new(n, type: :complex, precision: :double)
+
+data = (0...n).map { |i| Complex(Math.sin(2 * Math::PI * i / n), 0.0) }
+input.write(data)
+
+plan = FFTW3::Plan.dft_1d(
+  n,
+  input,
+  output,
+  direction: :forward,
+  flags: [:estimate]
+)
+
+plan.execute
+result = output.read
+
+puts result.map { |c| &quot;(%.4f, %.4f)&quot; % [c.real, c.imaginary] }
+
+plan.destroy!
+input.free!
+output.free!
+</code></pre>
+<h3>Real-to-Complex</h3>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+n = 16
+input = FFTW3::AlignedMemory.new(n, type: :real)
+output = FFTW3::AlignedMemory.new((n / 2) + 1, type: :complex)
+
+input.write(n.times.map { |i| Math.sin(2 * Math::PI * i / n) })
+
+plan = FFTW3::Plan.dft_r2c_1d(n, input, output)
+plan.execute
+
+result = output.read
+</code></pre>
+<h3>New-array Execute</h3>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+n = 8
+input_a = FFTW3::AlignedMemory.new(n, type: :complex)
+output_a = FFTW3::AlignedMemory.new(n, type: :complex)
+input_b = FFTW3::AlignedMemory.new(n, type: :complex)
+output_b = FFTW3::AlignedMemory.new(n, type: :complex)
+
+input_a.write(Array.new(n) { |i| Complex(i, 0.0) })
+input_b.write(Array.new(n) { |i| Complex(0.0, i) })
+
+plan = FFTW3::Plan.dft_1d(n, input_a, output_a, direction: :forward)
+
+# Reuse the same plan with different buffers of the same shape.
+plan.execute_dft(input_b, output_b)
+
+plan.destroy!
+input_a.free!
+output_a.free!
+input_b.free!
+output_b.free!
+</code></pre>
+<h2 id="threading">Threading</h2>
+<h3>Planner Thread Count</h3>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+n = 1024
+input = FFTW3::AlignedMemory.new(n, type: :complex)
+output = FFTW3::AlignedMemory.new(n, type: :complex)
+
+FFTW3::Threads.init
+FFTW3::Threads.plan_with_nthreads(4)
+
+plan = FFTW3::Plan.dft_1d(n, input, output, direction: :forward, flags: [:measure])
+plan.execute
+
+FFTW3::Threads.planner_nthreads
+plan.destroy!
+input.free!
+output.free!
+FFTW3::Threads.cleanup
+</code></pre>
+<h3>Planner Locking</h3>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+FFTW3::Threads.init
+FFTW3::Threads.make_planner_thread_safe
+FFTW3::Threads.cleanup
+</code></pre>
+<p><code>make_planner_thread_safe</code> returns <code>nil</code> when the linked FFTW build does not expose that function.</p>
+<h3>Custom Thread Backend Callback</h3>
+<p><code>threads_set_callback</code> is optional in FFTW. Check support before using it, and set it before creating plans.</p>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+if FFTW3::Threads.set_callback_supported?
+  marker = FFI::MemoryPointer.new(:int)
+  marker.write_int(7)
+
+  FFTW3::Threads.set_callback(data: marker) do |work, jobdata, elsize, njobs, data_ptr|
+    njobs.times do |index|
+      work.call(jobdata + (elsize * index))
+    end
+  end
+
+  # Reset to the default FFTW backend.
+  FFTW3::Threads.set_callback(nil)
+end
+</code></pre>
+<h2 id="wisdom">Wisdom</h2>
+<h3>String and File APIs</h3>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+wisdom = FFTW3::Wisdom.export_to_string
+FFTW3::Wisdom.import_from_string(wisdom)
+
+FFTW3::Wisdom.export_to_file(&quot;wisdom.fftw&quot;)
+FFTW3::Wisdom.import_from_file(&quot;wisdom.fftw&quot;)
+</code></pre>
+<h3>IO Callback APIs</h3>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+require &quot;stringio&quot;
+
+io = StringIO.new
+FFTW3::Wisdom.export_to_io(io)
+FFTW3::Wisdom.import_from_io(StringIO.new(io.string))
+</code></pre>
+<h3>System Wisdom</h3>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+FFTW3::Wisdom.import_system
+FFTW3::Wisdom.forget!
+</code></pre>
+<h2 id="runtime-metadata-and-utilities">Runtime Metadata and Utilities</h2>
+<pre><code class="language-ruby">require &quot;fftw3&quot;
+
+input = FFTW3::AlignedMemory.new(8, type: :complex)
+
+FFTW3.version
+FFTW3.compiler
+FFTW3.codelet_optimizations
+
+FFTW3::Utils.set_timelimit(0.25)
+FFTW3::Utils.alignment_of(input.pointer)
+FFTW3::Utils.cleanup
+input.free!
+</code></pre>
+<h2 id="api-reference">API Reference</h2>
+<h3>Top-level <code>FFTW3</code></h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>available_precisions</code></td>
+<td>Returns the precisions whose FFTW libraries can be loaded</td>
+</tr>
+<tr>
+<td><code>double_available?</code> / <code>float_available?</code> / <code>long_double_available?</code> / <code>quad_available?</code></td>
+<td>Per-precision availability checks</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>Linked FFTW version string</td>
+</tr>
+<tr>
+<td><code>compiler</code></td>
+<td>Linked FFTW compiler string</td>
+</tr>
+<tr>
+<td><code>codelet_optimizations</code></td>
+<td>Linked FFTW codelet optimization string</td>
+</tr>
+</tbody>
+</table>
+<h3><code>FFTW3::Plan</code> Factory Methods</h3>
+<table>
+<thead>
+<tr>
+<th>Method group</th>
+<th>Methods</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Complex DFT</td>
+<td><code>dft_1d</code>, <code>dft_2d</code>, <code>dft_3d</code>, <code>dft</code></td>
+</tr>
+<tr>
+<td>Real-to-complex</td>
+<td><code>dft_r2c_1d</code>, <code>dft_r2c_2d</code>, <code>dft_r2c_3d</code>, <code>dft_r2c</code></td>
+</tr>
+<tr>
+<td>Complex-to-real</td>
+<td><code>dft_c2r_1d</code>, <code>dft_c2r_2d</code>, <code>dft_c2r_3d</code>, <code>dft_c2r</code></td>
+</tr>
+<tr>
+<td>Real-to-real</td>
+<td><code>r2r_1d</code>, <code>r2r_2d</code>, <code>r2r_3d</code>, <code>r2r</code></td>
+</tr>
+<tr>
+<td>Advanced / batched</td>
+<td><code>many_dft</code>, <code>many_dft_r2c</code>, <code>many_dft_c2r</code>, <code>many_r2r</code></td>
+</tr>
+<tr>
+<td>Guru</td>
+<td><code>guru_dft</code>, <code>guru_split_dft</code>, <code>guru_dft_r2c</code>, <code>guru_split_dft_r2c</code>, <code>guru_dft_c2r</code>, <code>guru_split_dft_c2r</code>, <code>guru_r2r</code></td>
+</tr>
+<tr>
+<td>Guru64</td>
+<td><code>guru64_dft</code>, <code>guru64_split_dft</code>, <code>guru64_dft_r2c</code>, <code>guru64_split_dft_r2c</code>, <code>guru64_dft_c2r</code>, <code>guru64_split_dft_c2r</code>, <code>guru64_r2r</code></td>
+</tr>
+</tbody>
+</table>
+<p>Notes:</p>
+<ul>
+<li><code>dft_*</code> and <code>many_dft</code> use <code>direction:</code>.</li>
+<li><code>guru_dft</code> and <code>guru64_dft</code> use <code>sign:</code>.</li>
+<li>Guru and guru64 dimension arrays use hashes shaped like <code>{ n:, is:, os: }</code>.</li>
+</ul>
+<h3><code>FFTW3::Plan</code> Instance Methods</h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>execute</code></td>
+<td>Execute with the buffers used to create the plan</td>
+</tr>
+<tr>
+<td><code>execute_dft</code></td>
+<td>New-array execute for complex DFT</td>
+</tr>
+<tr>
+<td><code>execute_dft_r2c</code></td>
+<td>New-array execute for real-to-complex DFT</td>
+</tr>
+<tr>
+<td><code>execute_dft_c2r</code></td>
+<td>New-array execute for complex-to-real DFT</td>
+</tr>
+<tr>
+<td><code>execute_r2r</code></td>
+<td>New-array execute for real-to-real transforms</td>
+</tr>
+<tr>
+<td><code>execute_split_dft</code></td>
+<td>New-array execute for split-complex guru DFT</td>
+</tr>
+<tr>
+<td><code>execute_split_dft_r2c</code></td>
+<td>New-array execute for split real-to-complex guru DFT</td>
+</tr>
+<tr>
+<td><code>execute_split_dft_c2r</code></td>
+<td>New-array execute for split complex-to-real guru DFT</td>
+</tr>
+<tr>
+<td><code>flops</code></td>
+<td>Returns <code>{ add:, mul:, fma: }</code></td>
+</tr>
+<tr>
+<td><code>cost</code></td>
+<td>FFTW plan cost</td>
+</tr>
+<tr>
+<td><code>estimate_cost</code></td>
+<td>FFTW estimated plan cost</td>
+</tr>
+<tr>
+<td><code>to_s</code> / <code>description</code></td>
+<td>String representation of the plan</td>
+</tr>
+<tr>
+<td><code>print(io = $stdout)</code></td>
+<td>Write the plan description to an IO object</td>
+</tr>
+<tr>
+<td><code>destroy!</code></td>
+<td>Destroy the underlying FFTW plan</td>
+</tr>
+</tbody>
+</table>
+<h3><code>FFTW3::Threads</code></h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init</code></td>
+<td>Initialize FFTW thread support</td>
+</tr>
+<tr>
+<td><code>plan_with_nthreads(n)</code></td>
+<td>Set planner and execution thread count</td>
+</tr>
+<tr>
+<td><code>cleanup</code></td>
+<td>Release FFTW thread state</td>
+</tr>
+<tr>
+<td><code>planner_nthreads</code></td>
+<td>Read configured thread count when supported</td>
+</tr>
+<tr>
+<td><code>make_planner_thread_safe</code></td>
+<td>Enable FFTW's optional planner lock when supported</td>
+</tr>
+<tr>
+<td><code>set_callback_supported?</code></td>
+<td>Check whether <code>threads_set_callback</code> is available</td>
+</tr>
+<tr>
+<td><code>set_callback(callback = nil, data: nil, &amp;block)</code></td>
+<td>Install or clear FFTW's runtime threading callback</td>
+</tr>
+</tbody>
+</table>
+<h3><code>FFTW3::Wisdom</code></h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>export_to_string</code> / <code>import_from_string</code></td>
+<td>Wisdom through Ruby strings</td>
+</tr>
+<tr>
+<td><code>export_to_file</code> / <code>import_from_file</code></td>
+<td>Wisdom through filesystem paths</td>
+</tr>
+<tr>
+<td><code>export_to_io</code> / <code>import_from_io</code></td>
+<td>Wisdom through Ruby IO callbacks</td>
+</tr>
+<tr>
+<td><code>import_system</code></td>
+<td>Best-effort import from the system wisdom store</td>
+</tr>
+<tr>
+<td><code>forget!</code></td>
+<td>Clear loaded wisdom</td>
+</tr>
+</tbody>
+</table>
+<h3><code>FFTW3::Utils</code></h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cleanup</code></td>
+<td>Call FFTW global cleanup</td>
+</tr>
+<tr>
+<td><code>set_timelimit(seconds)</code></td>
+<td>Set the FFTW planner time limit</td>
+</tr>
+<tr>
+<td><code>alignment_of(pointer)</code></td>
+<td>Query FFTW's alignment classification for a pointer</td>
+</tr>
+</tbody>
+</table>
+<h3>Constants</h3>
+<p>Planner flags:</p>
+<ul>
+<li><code>FFTW3::ESTIMATE</code></li>
+<li><code>FFTW3::MEASURE</code></li>
+<li><code>FFTW3::PATIENT</code></li>
+<li><code>FFTW3::EXHAUSTIVE</code></li>
+<li><code>FFTW3::PRESERVE_INPUT</code></li>
+<li><code>FFTW3::DESTROY_INPUT</code></li>
+<li><code>FFTW3::WISDOM_ONLY</code></li>
+<li>Additional exported flags such as <code>FFTW3::ESTIMATE_PATIENT</code>, <code>FFTW3::ALLOW_PRUNING</code>, and <code>FFTW3::NO_SIMD</code></li>
+</ul>
+<p>Direction constants:</p>
+<ul>
+<li><code>FFTW3::FORWARD</code></li>
+<li><code>FFTW3::BACKWARD</code></li>
+<li><code>:forward</code> and <code>:backward</code> are also accepted where direction symbols are supported</li>
+</ul>
+<p>R2R kinds:</p>
+<ul>
+<li><code>FFTW3::R2HC</code></li>
+<li><code>FFTW3::HC2R</code></li>
+<li><code>FFTW3::DHT</code></li>
+<li><code>FFTW3::REDFT00</code>, <code>REDFT01</code>, <code>REDFT10</code>, <code>REDFT11</code></li>
+<li><code>FFTW3::RODFT00</code>, <code>RODFT01</code>, <code>RODFT10</code>, <code>RODFT11</code></li>
+</ul>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/fftw3-ruby">RubyGems</a>
+  <a href="https://github.com/ydah/fftw3-ruby#readme">README</a>
+  <a href="https://github.com/ydah/fftw3-ruby/issues">Issues</a>
+</footer>
+</body>
+</html>

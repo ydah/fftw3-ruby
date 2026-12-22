@@ -1,4 +1,17 @@
-# FFTW3-Ruby
+<h1 align="center">
+  <a href="https://ydah.github.io/fftw3-ruby/"><img src="docs/gem.svg" width="80" alt=""></a><br>
+  fftw3-ruby
+</h1>
+
+<p align="center">
+  <a href="https://rubygems.org/gems/fftw3-ruby"><img src="https://img.shields.io/gem/v/fftw3-ruby?style=flat-square&amp;label=gem&amp;color=319e8c&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
+  <a href="https://rubygems.org/gems/fftw3-ruby"><img src="https://img.shields.io/badge/Ruby-3.1%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby &gt;= 3.1.0"></a>
+  <a href="https://github.com/ydah/fftw3-ruby/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/fftw3-ruby/main.yml?style=flat-square&amp;branch=main&amp;label=CI" alt="CI status"></a>
+</p>
+
+<p align="center">
+  <a href="https://ydah.github.io/fftw3-ruby/">Website</a> · <a href="https://ydah.github.io/fftw3-ruby/reference/">Reference Guide</a> · <a href="#installation">Installation</a> · <a href="#quick-start">Quick Start</a>
+</p>
 
 Ruby FFI bindings for [FFTW3](http://www.fftw.org/) (Fastest Fourier Transform in the West).
 
